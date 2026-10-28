@@ -3,6 +3,9 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <signal.h>
+#include <syslog.h>
+#include <string.h>
+#include <errno.h>
 #include "logger_loop.h"
 #include "helper_functions.h"
 #include <sys/sysinfo.h>
@@ -13,6 +16,8 @@
 #define DELAY_MS 200.0
 
 static volatile sig_atomic_t stop_requested = 0;
+
+static unsigned long long prev_idle = 0, prev_total = 0;
 
 static void handle_stop_signal(int signo){
     (void)signo;
@@ -48,10 +53,39 @@ int try_log_shot(int shot_id, double *last_shot_time) {
 
         if(sysinfo(info) != 0){
             free(info);
-            return SSL_ERROR_SYSCALL;
+            return LG_SSL_ERROR_SYSCALL;
         }
+
+        FILE *cpu_info = fopen("/proc/stat", "r");
+        if(cpu_info == NULL){
+            syslog(LOG_ERR, "fopen /proc/stat: %s", strerror(errno));
+            return LG_BAD_PATH_ERROR;
+        }
+
+        unsigned long long user, nice, system, idle, iowait, irq, softirq, steal;
+        if(fscanf(cpu_info, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
+          &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal) != 8){
+            fclose(cpu_info);
+            return LG_FREAD_ERROR;
+        }
+        fclose(cpu_info);
+
+        unsigned long long idle_time  = idle + iowait;
+        unsigned long long total_time = user + nice + system + idle + iowait + irq + softirq + steal;
+
+        unsigned long long idle_diff  = idle_time  - prev_idle;
+        unsigned long long total_diff = total_time - prev_total;
+
+        prev_idle  = idle_time;
+        prev_total = total_time;
+
+        if(total_diff == 0){
+            return LG_NOT_READY_ERROR;
+        }
+
+        double cpu_usage = 100.0 * (double)(total_diff - idle_diff) / (double)total_diff;
         
-        printf("Total RAM:%ld Free RAM:%ld Uptime:%ld\n", info->totalram, info->freeram, info->uptime);
+        printf("Total RAM:%ld Free RAM:%ld Uptime:%ld CPU usage:%f\n", info->totalram, info->freeram, info->uptime, cpu_usage);
         *last_shot_time = current_time;
         free(info);
     }
