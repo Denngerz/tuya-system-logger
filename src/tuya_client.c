@@ -1,10 +1,11 @@
 #include "tuya_client.h"
 #include "tuyalink_core.h"
 #include "tuya_error_code.h"
+#include <syslog.h>
 #include "tuya_cacert.h"
 #include "lg_error.h"
 
-#define TUYA_HOST "m1.tuyaeu.com"
+#define TUYA_HOST "m1.tuyacn.com"
 #define TUYA_PORT 8883
 
 static tuya_mqtt_context_t client;
@@ -41,7 +42,7 @@ int tuya_client_init(const char *device_id, const char *device_secret)
         .device_id = device_id,
         .device_secret = device_secret,
         .keepalive = 100,
-        .timeout_ms = 2000,
+        .timeout_ms = 5000,
         .on_connected = on_connected,
         .on_disconnect = on_disconnect,
         .on_messages = on_messages,
@@ -50,7 +51,7 @@ int tuya_client_init(const char *device_id, const char *device_secret)
         syslog(LOG_ERR, "tuya_mqtt_init failed: %d", ret);
         return LG_SOCKET_ERROR_E;
     }
-static tuya_mqtt_context_t client;
+
     ret = tuya_mqtt_connect(&client);
     if(ret != OPRT_OK){
         syslog(LOG_ERR, "tuya_mqtt_connect failed: %d", ret);
@@ -72,7 +73,7 @@ int tuya_client_report(const char *json)
     if(!tuya_mqtt_connected(&client)){
         return LG_NOT_READY_ERROR;
     }
-    if(tuyalink_thing_property_report(&client, NULL, json) != OPRT_OK){
+    if(tuyalink_thing_property_report(&client, NULL, json) < 0){
         syslog(LOG_ERR, "property report failed");
         return LG_SOCKET_ERROR_E;
     }
@@ -80,6 +81,6 @@ int tuya_client_report(const char *json)
 }
 
 void tuya_client_deinit(void){
-    tuya_mqtt_discinnect(&client);
+    tuya_mqtt_disconnect(&client);
     tuya_mqtt_deinit(&client);
 }
