@@ -38,6 +38,39 @@ int register_signal_handlers(void){
     return LG_SUCCESS;
 }
 
+static int get_cpu_usage(double *cpu_usage){
+    FILE *cpu_info = fopen("/proc/stat", "r");
+    if(cpu_info == NULL){
+        syslog(LOG_ERR, "fopen /proc/stat: %s", strerror(errno));
+        return LG_BAD_PATH_ERROR;
+    }
+
+    unsigned long long user, nice, system, idle, iowait, irq, softirq, steal;
+    if(fscanf(cpu_info, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
+        &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal) != 8){
+        fclose(cpu_info);
+        return LG_FREAD_ERROR;
+    }
+    fclose(cpu_info);
+
+    unsigned long long idle_time  = idle + iowait;
+    unsigned long long total_time = user + nice + system + idle + iowait + irq + softirq + steal;
+
+    unsigned long long idle_diff  = idle_time  - prev_idle;
+    unsigned long long total_diff = total_time - prev_total;
+
+    prev_idle  = idle_time;
+    prev_total = total_time;
+
+    if(total_diff == 0){
+        return LG_NOT_READY_ERROR;
+    }
+
+    *cpu_usage = 100.0 * (double)(total_diff - idle_diff) / (double)total_diff;
+
+    return LG_SUCCESS;
+}
+
 int try_log_shot(int shot_id, double *last_shot_time) {
     if(last_shot_time == NULL){
         return LG_BAD_FUNC_ARG;
@@ -56,34 +89,11 @@ int try_log_shot(int shot_id, double *last_shot_time) {
             return LG_SSL_ERROR_SYSCALL;
         }
 
-        FILE *cpu_info = fopen("/proc/stat", "r");
-        if(cpu_info == NULL){
-            syslog(LOG_ERR, "fopen /proc/stat: %s", strerror(errno));
-            return LG_BAD_PATH_ERROR;
-        }
-
-        unsigned long long user, nice, system, idle, iowait, irq, softirq, steal;
-        if(fscanf(cpu_info, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
-          &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal) != 8){
-            fclose(cpu_info);
+        double cpu_usage = 0;
+        if(get_cpu_usage(&cpu_usage) != LG_SUCCESS){
+            free(info);
             return LG_FREAD_ERROR;
         }
-        fclose(cpu_info);
-
-        unsigned long long idle_time  = idle + iowait;
-        unsigned long long total_time = user + nice + system + idle + iowait + irq + softirq + steal;
-
-        unsigned long long idle_diff  = idle_time  - prev_idle;
-        unsigned long long total_diff = total_time - prev_total;
-
-        prev_idle  = idle_time;
-        prev_total = total_time;
-
-        if(total_diff == 0){
-            return LG_NOT_READY_ERROR;
-        }
-
-        double cpu_usage = 100.0 * (double)(total_diff - idle_diff) / (double)total_diff;
         
         printf("Total RAM:%ld Free RAM:%ld Uptime:%ld CPU usage:%f\n", info->totalram, info->freeram, info->uptime, cpu_usage);
         *last_shot_time = current_time;
