@@ -1,11 +1,16 @@
-#include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
+#include <stdio.h>
 #include <stdbool.h>
 #include <signal.h>
 #include "logger_loop.h"
 #include "helper_functions.h"
+#include <sys/sysinfo.h>
+#include "tuyalink_core.h"
+#include "tuya_error_code.h"
+#include "tuya_cacert.h"
 
-#define DELAY_MS 500.0
+#define DELAY_MS 200.0
 
 static volatile sig_atomic_t stop_requested = 0;
 
@@ -14,7 +19,7 @@ static void handle_stop_signal(int signo){
     stop_requested = 1;
 }
 
-uint16_t register_signal_handlers(void){
+int register_signal_handlers(void){
     struct sigaction sa = {0};
     sa.sa_handler = handle_stop_signal;
     sigemptyset(&sa.sa_mask);
@@ -28,7 +33,7 @@ uint16_t register_signal_handlers(void){
     return LG_SUCCESS;
 }
 
-uint16_t try_log_shot(int shot_id, double *last_shot_time) {
+int try_log_shot(int shot_id, double *last_shot_time) {
     if(last_shot_time == NULL){
         return LG_BAD_FUNC_ARG;
     }
@@ -36,11 +41,23 @@ uint16_t try_log_shot(int shot_id, double *last_shot_time) {
     double current_time = get_current_time_ms();
     
     if (current_time - *last_shot_time >= DELAY_MS) {
-        printf("[LOG] Shot %d saved at %.0f ms\n", shot_id, current_time);
+        struct sysinfo *info = malloc(sizeof(struct sysinfo));
+        if(info == NULL){
+            return LG_MEMORY_E;
+        }
+
+        if(sysinfo(info) != 0){
+            return SSL_ERROR_SYSCALL;
+        }
         
+        printf("Current:%f Last shot:%f\n", current_time, last_shot_time);
         *last_shot_time = current_time;
-        return LG_SUCCESS;
+        free(info);
     }
 
-    return 1;
+    return LG_SUCCESS;
+}
+
+uint8_t get_is_stop_requested(){
+    return stop_requested;
 }
