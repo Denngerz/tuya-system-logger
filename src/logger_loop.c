@@ -47,10 +47,11 @@ int try_log_shot(int shot_id, double *last_shot_time) {
         }
 
         if(sysinfo(info) != 0){
+            free(info);
             return SSL_ERROR_SYSCALL;
         }
         
-        printf("Current:%f Last shot:%f\n", current_time, last_shot_time);
+        printf("Total RAM:%ld Free RAM:%ld Uptime:%ld\n", info->totalram, info->freeram, info->uptime);
         *last_shot_time = current_time;
         free(info);
     }
