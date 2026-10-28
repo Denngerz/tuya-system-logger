@@ -5,6 +5,7 @@
 #include "logger_loop.h"
 #include "helper_functions.h"
 #include "lg_error.h"
+#include "tuya_client.h"
 
 struct log_info
 {
@@ -64,15 +65,22 @@ int main(int argc, char *argv[]) {
 
     double last_shot_time = 0.0;
     int current_shot_id = 0;
+    
+    if (tuya_client_init(log_info.device_id, log_info.device_secret) != LG_SUCCESS) {
+        closelog();
+        return 1;
+    }
 
     uint8_t status = 0;
-    while (status == 0) {
+    while (!get_is_stop_requested()) {
+        tuya_client_loop();
         status = get_is_stop_requested();
         if(try_log_shot(current_shot_id, &last_shot_time) == LG_SUCCESS){
             current_shot_id++;
         }
     }
 
+    tuya_client_deinit();
     syslog(LOG_INFO, "stopped");
     closelog();
     return 0;

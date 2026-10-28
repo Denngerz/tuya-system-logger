@@ -9,6 +9,7 @@ typedef enum {
     LG_SSL_ERROR_SYSCALL = 5,
     LG_BAD_PATH_ERROR = -244,
     LG_FREAD_ERROR = -315,
+    LG_SOCKET_ERROR_E = -308,
     LG_NOT_READY_ERROR = -324
 } LgErrorCode;
 
