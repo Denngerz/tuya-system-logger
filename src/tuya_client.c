@@ -5,7 +5,6 @@
 #include "tuya_cacert.h"
 #include "lg_error.h"
 #include "tuya_client.h"
-#include "tuyalink_core.h"
 #include "tuya_error_code.h"
 
 #define TUYA_HOST "m1.tuyacn.com"

@@ -3,7 +3,6 @@
 #include <syslog.h>
 #include <argp.h>
 #include "logger_loop.h"
-#include "helper_functions.h"
 #include "lg_error.h"
 #include "tuya_client.h"
 
