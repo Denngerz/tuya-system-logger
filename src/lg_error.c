@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include "lg_error.h"
 
 const char *lg_get_error_string(int error){

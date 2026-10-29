@@ -14,16 +14,22 @@ static tuya_mqtt_context_t client;
 
 static void on_connected(tuya_mqtt_context_t *ctx, void *user_data)
 {
+    (void)ctx;
+    (void)user_data;
     syslog(LOG_INFO, "connected to Tuya cloud");
 }
 
 static void on_disconnect(tuya_mqtt_context_t *ctx, void *user_data)
 {
+    (void)ctx;
+    (void)user_data;
     syslog(LOG_WARNING, "disconnected from Tuya cloud");
 }
 
 static void on_messages(tuya_mqtt_context_t *ctx, void *user_data, const tuyalink_message_t *msg)
 {
+    (void)ctx;
+    (void)user_data;
     switch (msg->type) {
     case THING_TYPE_ACTION_EXECUTE:
         syslog(LOG_INFO, "action: %s", msg->data_string);
