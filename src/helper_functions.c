@@ -2,5 +2,7 @@
 #include <time.h>
 
 double get_current_time_ms(void){
-    return ((double)clock() / CLOCKS_PER_SEC) * 1000.0;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);    
+    return ts.tv_sec * 1000.0 + ts.tv_nsec / 1000000.0;
 }
