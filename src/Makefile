@@ -10,13 +10,13 @@ LDLIBS   = -llink_core -lmiddleware_implementation -lplatform_port -lutils_modul
 
 SRCS = $(wildcard *.c)
 OBJS = $(patsubst %.c,../build/%.o,$(SRCS))
-EX = ../bin/system_logger
+EX = ../bin/tuyad
 
-.PHONY: all clean system_logger sdk-clean
+.PHONY: all clean tuyad sdk-clean
 
-all: system_logger
+all: tuyad
 
-system_logger: $(EX)
+tuyad: $(EX)
 
 $(EX): $(OBJS) $(SDK_SO)
 		mkdir -p $(@D)

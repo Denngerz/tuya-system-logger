@@ -6,7 +6,6 @@
 #include "lg_error.h"
 #include "tuya_client.h"
 #include "tuya_error_code.h"
-
 #define TUYA_HOST "m1.tuyacn.com"
 #define TUYA_PORT 8883
 
@@ -26,6 +25,37 @@ static void on_disconnect(tuya_mqtt_context_t *ctx, void *user_data)
     syslog(LOG_WARNING, "disconnected from Tuya cloud");
 }
 
+static int check_action_type(cJSON *root, const tuyalink_message_t *msg, const char *action_name){
+    cJSON *code = cJSON_GetObjectItem(root, "actionCode");
+    if(!cJSON_IsString(code) || strcmp(code->valuestring, action_name) != 0){
+        syslog(LOG_WARNING, "unknown action: %s", msg->data_string);
+        return LG_BAD_FUNC_ARG;
+    }
+
+    return LG_SUCCESS;
+}
+
+static int handle_save_text_action(cJSON *root){
+    cJSON *params = cJSON_GetObjectItem(root, "inputParams");
+    cJSON *text   = cJSON_GetObjectItem(params, "text");
+
+    if(!cJSON_IsString(text)){
+        syslog(LOG_ERR, "action: missing text parameter");
+        return LG_BAD_FUNC_ARG;
+    }
+    FILE *f = fopen("/tmp/tuya_action.log", "a");
+    if(f == NULL){
+        syslog(LOG_ERR, "fopen /tmp/tuya_action.log: %s", strerror(errno));
+        return LG_BAD_PATH_ERROR;
+    } 
+    else {
+        fprintf(f, "%s\n", text->valuestring);
+        fclose(f);
+        syslog(LOG_INFO, "action: saved \"%s\"", text->valuestring);
+        return LG_SUCCESS;
+    }
+}
+
 static void on_messages(tuya_mqtt_context_t *ctx, void *user_data, const tuyalink_message_t *msg)
 {
     (void)ctx;
@@ -37,35 +67,17 @@ static void on_messages(tuya_mqtt_context_t *ctx, void *user_data, const tuyalin
             syslog(LOG_WARNING, "action without data");
             break;
         }
+
         cJSON *root = cJSON_Parse(msg->data_string);
         if(root == NULL){
             syslog(LOG_ERR, "action: invalid JSON");
             break;
         }
 
-        cJSON *code = cJSON_GetObjectItem(root, "actionCode");
-        if(!cJSON_IsString(code) || strcmp(code->valuestring, "save_text") != 0){
-            syslog(LOG_WARNING, "unknown action: %s", msg->data_string);
-            cJSON_Delete(root);
-            break;
+        if(check_action_type(root, msg, "save_text") == LG_SUCCESS){
+            handle_save_text_action(root);
         }
-
-        cJSON *params = cJSON_GetObjectItem(root, "inputParams");
-        cJSON *text   = cJSON_GetObjectItem(params, "text");
-
-        if(!cJSON_IsString(text)){
-            syslog(LOG_ERR, "action: missing text parameter");
-            cJSON_Delete(root);
-            break;
-        }
-        FILE *f = fopen("/tmp/tuya_action.log", "a");
-        if(f == NULL){
-            syslog(LOG_ERR, "fopen /tmp/tuya_action.log: %s", strerror(errno));
-        } else {
-            fprintf(f, "%s\n", text->valuestring);
-            fclose(f);
-            syslog(LOG_INFO, "action: saved \"%s\"", text->valuestring);
-        }
+        
         cJSON_Delete(root);
         break;
     default:

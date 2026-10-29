@@ -13,6 +13,4 @@ typedef enum {
     LG_NOT_READY_ERROR = -324
 } LgErrorCode;
 
-const char *lg_get_error_string(int error);
-
 #endif
