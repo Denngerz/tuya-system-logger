@@ -1,9 +1,13 @@
-.PHONY: all src clean
+.PHONY: all lib src clean
 
 all: src
 
-src:
+lib:
+		$(MAKE) -C lib
+
+src: lib
 		$(MAKE) -C src
 
 clean:
 		$(MAKE) -C src clean
+		$(MAKE) -C lib clean

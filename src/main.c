@@ -15,10 +15,10 @@ struct log_info
 };
 
 static struct argp_option options[] = {
-      {"device-id",     'i', "ID",       0, "Tuya device ID"},
-      {"device-secret", 's', "SECRET",   0, "Tuya device secret"},
-      {"product-id",    'p', "ID",       0, "Tuya product ID"},
-      {"daemon",        'd', 0,          0, "Run as a background daemon"},
+      {"device-id",     'i', "ID",       0, "Tuya device ID",             0},
+      {"device-secret", 's', "SECRET",   0, "Tuya device secret",         0},
+      {"product-id",    'p', "ID",       0, "Tuya product ID",            0},
+      {"daemon",        'd', 0,          0, "Run as a background daemon", 0},
       {0}
 };
 
@@ -41,7 +41,11 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state)
     return 0;
 }
 
-static struct argp argp = { options, parse_opt, NULL, "System logger daemon for Tuya IoT cloud." };
+static struct argp argp = {
+    .options = options,
+    .parser  = parse_opt,
+    .doc     = "System logger daemon for Tuya IoT cloud.",
+};
 
 int main(int argc, char *argv[]) {
     struct log_info log_info = {0};
