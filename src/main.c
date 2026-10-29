@@ -34,6 +34,8 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state)
     case ARGP_KEY_END:
         if (!info->device_id || !info->device_secret || !info->product_id)
             argp_error(state, "--device-id, --device-secret and --product-id are required");
+        else if (!*info->device_id || !*info->device_secret || !*info->product_id)
+            argp_error(state, "--device-id, --device-secret and --product-id can't be empty");
         break;
     default:
         return ARGP_ERR_UNKNOWN;
@@ -50,7 +52,9 @@ static struct argp argp = {
 int main(int argc, char *argv[]) {
     struct log_info log_info = {0};
 
-    argp_parse(&argp, argc, argv, 0, 0, &log_info);
+    if(argp_parse(&argp, argc, argv, 0, 0, &log_info) != 0){
+        return 1;
+    }
 
     if(log_info.daemon && daemon(0, 0) == -1){
         perror("daemon");
