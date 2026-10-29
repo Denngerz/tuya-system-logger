@@ -1,9 +1,12 @@
+#include <syslog.h>
+#include <stdio.h>
+#include <string.h>
+#include <errno.h>
+#include "tuya_cacert.h"
+#include "lg_error.h"
 #include "tuya_client.h"
 #include "tuyalink_core.h"
 #include "tuya_error_code.h"
-#include <syslog.h>
-#include "tuya_cacert.h"
-#include "lg_error.h"
 
 #define TUYA_HOST "m1.tuyacn.com"
 #define TUYA_PORT 8883
@@ -25,7 +28,40 @@ static void on_messages(tuya_mqtt_context_t *ctx, void *user_data, const tuyalin
     switch (msg->type) {
     case THING_TYPE_ACTION_EXECUTE:
         syslog(LOG_INFO, "action: %s", msg->data_string);
-        // parse msg->data_json, append the text to /tmp/tuya_action.log
+        if(msg->data_string == NULL){
+            syslog(LOG_WARNING, "action without data");
+            break;
+        }
+        cJSON *root = cJSON_Parse(msg->data_string);
+        if(root == NULL){
+            syslog(LOG_ERR, "action: invalid JSON");
+            break;
+        }
+
+        cJSON *code = cJSON_GetObjectItem(root, "actionCode");
+        if(!cJSON_IsString(code) || strcmp(code->valuestring, "save_text") != 0){
+            syslog(LOG_WARNING, "unknown action: %s", msg->data_string);
+            cJSON_Delete(root);
+            break;
+        }
+
+        cJSON *params = cJSON_GetObjectItem(root, "inputParams");
+        cJSON *text   = cJSON_GetObjectItem(params, "text");
+
+        if(!cJSON_IsString(text)){
+            syslog(LOG_ERR, "action: missing text parameter");
+            cJSON_Delete(root);
+            break;
+        }
+        FILE *f = fopen("/tmp/tuya_action.log", "a");
+        if(f == NULL){
+            syslog(LOG_ERR, "fopen /tmp/tuya_action.log: %s", strerror(errno));
+        } else {
+            fprintf(f, "%s\n", text->valuestring);
+            fclose(f);
+            syslog(LOG_INFO, "action: saved \"%s\"", text->valuestring);
+        }
+        cJSON_Delete(root);
         break;
     default:
         break;
