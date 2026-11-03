@@ -1,7 +1,7 @@
 #ifndef MEMORY_INFO_H
 #define MEMORY_INFO_H
 
-#include "cJSON.h"
+#include <libtuya-include/cJSON.h>
 
 struct memory_info {
     double total_ram;

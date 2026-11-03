@@ -5,7 +5,7 @@
 #include "tuya_cacert.h"
 #include "lg_error.h"
 #include "tuya_client.h"
-#include "tuya_error_code.h"
+#include <libtuya-include/tuya_error_code.h>
 #define TUYA_HOST "m1.tuyacn.com"
 #define TUYA_PORT 8883
 

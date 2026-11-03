@@ -6,7 +6,7 @@
 #include "logger_loop.h"
 #include "helper_functions.h"
 #include "tuya_client.h"
-#include "cJSON.h"
+#include <libtuya-include/cJSON.h>
 #include "memory_info.h"
 #include "net_info.h"
 

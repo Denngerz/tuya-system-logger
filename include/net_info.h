@@ -3,7 +3,7 @@
 
 #include <net/if.h>
 #include <arpa/inet.h>
-#include "cJSON.h"
+#include <libtuya-include/cJSON.h>
 
 #define MAX_IFACES 16
 
