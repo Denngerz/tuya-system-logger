@@ -1,41 +1,55 @@
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <syslog.h>
 #include <argp.h>
 #include "logger_loop.h"
 #include "lg_error.h"
 #include "tuya_client.h"
+#include "ubus_connection.h"
 
 struct log_info
 {
-    const char *device_id;
-    const char *device_secret;
-    const char *product_id;
-    int daemon;
+    char device_id[64];
+    char device_secret[64];
+    char product_id[64];
 };
 
+static char doc[] = "sys-logger - sends router system information to the Tuya IoT cloud";
+
 static struct argp_option options[] = {
-      {"device-id",     'i', "ID",       0, "Tuya device ID",             0},
-      {"device-secret", 's', "SECRET",   0, "Tuya device secret",         0},
-      {"product-id",    'p', "ID",       0, "Tuya product ID",            0},
-      {"daemon",        'd', 0,          0, "Run as a background daemon", 0},
-      {0}
+    { "device-id",     'i', "ID",     0, "Tuya device ID",     0 },
+    { "product-id",    'p', "ID",     0, "Tuya product ID",    0 },
+    { "device-secret", 's', "SECRET", 0, "Tuya device secret", 0 },
+    { 0 }
 };
+
+static void copy_arg(char *dst, size_t size, const char *arg, const char *name, struct argp_state *state)
+{
+    if (strlen(arg) >= size) {
+        argp_error(state, "%s is too long (max %zu characters)", name, size - 1);
+    }
+    snprintf(dst, size, "%s", arg);
+}
 
 static error_t parse_opt(int key, char *arg, struct argp_state *state)
 {
-    struct log_info *info = state->input;
+    struct log_info *log_info = state->input;
 
     switch (key) {
-    case 'i': info->device_id = arg; break;
-    case 's': info->device_secret = arg; break;
-    case 'p': info->product_id = arg; break;
-    case 'd': info->daemon = 1; break;
+    case 'i':
+        copy_arg(log_info->device_id, sizeof(log_info->device_id), arg, "device-id", state);
+        break;
+    case 'p':
+        copy_arg(log_info->product_id, sizeof(log_info->product_id), arg, "product-id", state);
+        break;
+    case 's':
+        copy_arg(log_info->device_secret, sizeof(log_info->device_secret), arg, "device-secret", state);
+        break;
     case ARGP_KEY_END:
-        if (!info->device_id || !info->device_secret || !info->product_id)
-            argp_error(state, "--device-id, --device-secret and --product-id are required");
-        else if (!*info->device_id || !*info->device_secret || !*info->product_id)
-            argp_error(state, "--device-id, --device-secret and --product-id can't be empty");
+        if (!*log_info->device_id || !*log_info->product_id || !*log_info->device_secret) {
+            argp_error(state, "--device-id, --product-id and --device-secret are required");
+        }
         break;
     default:
         return ARGP_ERR_UNKNOWN;
@@ -43,25 +57,21 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state)
     return 0;
 }
 
-static struct argp argp = {
-    .options = options,
-    .parser  = parse_opt,
-    .doc     = "System logger daemon for Tuya IoT cloud.",
-};
+static struct argp argp = { options, parse_opt, NULL, doc, NULL, NULL, NULL };
 
-int main(int argc, char *argv[]) {
+int main(int argc, char **argv) {
     struct log_info log_info = {0};
 
-    if(argp_parse(&argp, argc, argv, 0, 0, &log_info) != 0){
+    openlog("sys-logger", LOG_PID, LOG_DAEMON);
+
+    if (argp_parse(&argp, argc, argv, 0, NULL, &log_info) != 0) {
+        syslog(LOG_ERR, "invalid command line arguments");
+        closelog();
         return 1;
     }
 
-    if(log_info.daemon && daemon(0, 0) == -1){
-        perror("daemon");
-        return 1;
-    }
-
-    openlog("system_logger", LOG_PID, LOG_DAEMON);
+    syslog(LOG_INFO, "arguments parsed: device_id=%s product_id=%s device_secret=(set)",
+           log_info.device_id, log_info.product_id);
     syslog(LOG_INFO, "started (device %s)", log_info.device_id);
 
     if(register_signal_handlers() != LG_SUCCESS){
@@ -71,8 +81,14 @@ int main(int argc, char *argv[]) {
     }
 
     double last_shot_time = 0.0;
-    
+
+    if (ubus_conn_init() != LG_SUCCESS) {
+        closelog();
+        return 1;
+    }
+
     if (tuya_client_init(log_info.device_id, log_info.device_secret) != LG_SUCCESS) {
+        ubus_conn_free();
         closelog();
         return 1;
     }
@@ -83,6 +99,7 @@ int main(int argc, char *argv[]) {
     }
 
     tuya_client_deinit();
+    ubus_conn_free();
     syslog(LOG_INFO, "stopped");
     closelog();
     return 0;

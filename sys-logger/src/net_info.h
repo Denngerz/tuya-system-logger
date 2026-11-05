@@ -3,15 +3,17 @@
 
 #include <net/if.h>
 #include <arpa/inet.h>
+#include <stdint.h>
 #include <libtuya-include/cJSON.h>
 
 #define MAX_IFACES 16
 
 struct iface_info {
-    char name[IFNAMSIZ]; 
+    char name[IFNAMSIZ];
+    char device[IFNAMSIZ];
     char ip[INET_ADDRSTRLEN];
     char netmask[INET_ADDRSTRLEN];
-    unsigned long tx_bytes, rx_bytes;
+    uint64_t tx_bytes, rx_bytes;
 };
 
 int get_interfaces_info(struct iface_info *out, int max, int *count);

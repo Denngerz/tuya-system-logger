@@ -1,0 +1,4 @@
+[
+    { "/sys_logger_config/{service_group}/{sid}": "services/sys_logger_config" },
+    { "/sys_logger_control/{service_group}/{sid}": "services/sys_logger_control" }
+]

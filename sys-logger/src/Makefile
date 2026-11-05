@@ -1,5 +1,5 @@
 BIN:=sys-logger
-LDLIBS+=-llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -lubus -lubox -lblobmsg_json -largp
+LDLIBS+=-llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -lubus -lubox -largp
 CFLAGS += -Wall -Wextra
 CPPFLAGS+=-I$(CURDIR)
 SRC:=$(wildcard *.c)

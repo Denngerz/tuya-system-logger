@@ -13,6 +13,7 @@
 #define DELAY_MS 1000.0
 
 static volatile sig_atomic_t stop_requested = 0;
+static int reporting_ok = 0;
 
 static void handle_stop_signal(int signo){
     (void)signo;
@@ -87,6 +88,7 @@ int try_log_shot(double *last_shot_time) {
         struct memory_info mem;
         int ret = get_memory_info(&mem);
         if(ret != LG_SUCCESS){
+            reporting_ok = 0;
             return ret;
         }
 
@@ -94,15 +96,24 @@ int try_log_shot(double *last_shot_time) {
         int count = 0;
         ret = get_interfaces_info(ifaces, MAX_IFACES, &count);
         if(ret != LG_SUCCESS){
+            reporting_ok = 0;
             return ret;
         }
 
         cJSON *root = build_report(&mem, ifaces, count);
         if(root == NULL){
+            syslog(LOG_ERR, "can't build report JSON: out of memory");
+            reporting_ok = 0;
             return LG_MEMORY_E;
         }
 
-        return report_to_tuya(root);
+        ret = report_to_tuya(root);
+        if(ret == LG_SUCCESS && !reporting_ok){
+            syslog(LOG_INFO, "reporting to Tuya cloud: RAM %.0f/%.0f MB free, CPU %.1f%%, %d interface(s)",
+                   mem.free_ram / (1024 * 1024), mem.total_ram / (1024 * 1024), mem.cpu_usage, count);
+        }
+        reporting_ok = (ret == LG_SUCCESS);
+        return ret;
     }
 
     return LG_NOT_READY_ERROR;

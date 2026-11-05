@@ -17,6 +17,7 @@ int get_cpu_usage(double *cpu_usage){
     unsigned long long user, nice, system, idle, iowait, irq, softirq, steal;
     if(fscanf(cpu_info, "cpu %llu %llu %llu %llu %llu %llu %llu %llu",
         &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal) != 8){
+        syslog(LOG_ERR, "/proc/stat: unexpected format, can't read CPU counters");
         fclose(cpu_info);
         return LG_FREAD_ERROR;
     }

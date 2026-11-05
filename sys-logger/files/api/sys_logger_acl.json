@@ -1,0 +1,17 @@
+{
+  "services/sys_logger": {
+    "description": "sys-logger (Tuya IoT daemon) permissions",
+    "read": {
+      "api": [
+        "/sys_logger_config/*",
+        "/sys_logger_control/*"
+      ]
+    },
+    "write": {
+      "api": [
+        "/sys_logger_config/*",
+        "/sys_logger_control/*"
+      ]
+    }
+  }
+}
