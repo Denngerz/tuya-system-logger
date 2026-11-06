@@ -12,7 +12,7 @@ local Main = SysLogger:section(
 Main:make_primary()
 
 	local opt_enabled = Main:option("enabled")
-		function opt_enabso led:validate(value)
+		function opt_enabled:validate(value)
 			return self.dt:is_bool(value)
 		end
 
@@ -27,9 +27,5 @@ Main:make_primary()
 		function opt_secret:get()
 			return nil
 		end
-
-function SysLogger:PUT_after_commit_hook()
-	os.execute("/etc/init.d/sys-logger restart >/dev/null 2>&1")
-end
 
 return SysLogger
